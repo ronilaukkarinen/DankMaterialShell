@@ -171,28 +171,42 @@ Singleton {
         loader.active = false;
     }
 
-    readonly property var _rewarmers: ({
-            "dankDash": () => _rewarmPopout("dankDash", "dankDashPopout", "dankDashPopoutLoader"),
-            "controlCenter": () => _rewarmPopout("controlCenter", "controlCenterPopout", "controlCenterLoader"),
-            "notificationCenter": () => _rewarmPopout("notificationCenter", "notificationCenterPopout", "notificationCenterLoader")
+    // Every popout opened before a lock is rebuilt after unlock, so its next open does not wait for a cold load.
+    readonly property var _warmPopouts: ({
+            "dankDash": ["dankDashPopout", "dankDashPopoutLoader"],
+            "controlCenter": ["controlCenterPopout", "controlCenterLoader"],
+            "notificationCenter": ["notificationCenterPopout", "notificationCenterLoader"],
+            "appDrawer": ["appDrawerPopout", "appDrawerLoader"],
+            "processList": ["processListPopout", "processListPopoutLoader"],
+            "battery": ["batteryPopout", "batteryPopoutLoader"],
+            "vpn": ["vpnPopout", "vpnPopoutLoader"],
+            "colorPicker": ["colorPickerPopout", "colorPickerPopoutLoader"],
+            "powerMenuPopout": ["powerMenuPopout", "powerMenuPopoutLoader"],
+            "duration": ["durationPopout", "durationPopoutLoader"],
+            "systemUpdate": ["systemUpdatePopout", "systemUpdateLoader"],
+            "layout": ["layoutPopout", "layoutPopoutLoader"],
+            "clipboardHistory": ["clipboardHistoryPopout", "clipboardHistoryPopoutLoader"]
         })
 
-    readonly property var _deferredUnloaders: ({
-            "dankDash": () => _unloadPopoutNow("dankDashPopout", "dankDashPopoutLoader"),
-            "controlCenter": () => _unloadPopoutNow("controlCenterPopout", "controlCenterLoader"),
-            "notificationCenter": () => _unloadPopoutNow("notificationCenterPopout", "notificationCenterLoader"),
-            "appDrawer": () => _unloadPopoutNow("appDrawerPopout", "appDrawerLoader"),
-            "processList": () => _unloadPopoutNow("processListPopout", "processListPopoutLoader"),
-            "battery": () => _unloadPopoutNow("batteryPopout", "batteryPopoutLoader"),
-            "vpn": () => _unloadPopoutNow("vpnPopout", "vpnPopoutLoader"),
-            "colorPicker": () => _unloadPopoutNow("colorPickerPopout", "colorPickerPopoutLoader"),
-            "powerMenuPopout": () => _unloadPopoutNow("powerMenuPopout", "powerMenuPopoutLoader"),
-            "duration": () => _unloadPopoutNow("durationPopout", "durationPopoutLoader"),
-            "systemUpdate": () => _unloadPopoutNow("systemUpdatePopout", "systemUpdateLoader"),
-            "layout": () => _unloadPopoutNow("layoutPopout", "layoutPopoutLoader"),
-            "clipboardHistory": () => _unloadPopoutNow("clipboardHistoryPopout", "clipboardHistoryPopoutLoader"),
+    readonly property var _rewarmers: {
+        const out = {};
+        for (const key of Object.keys(_warmPopouts)) {
+            const names = _warmPopouts[key];
+            out[key] = () => _rewarmPopout(key, names[0], names[1]);
+        }
+        return out;
+    }
+
+    readonly property var _deferredUnloaders: {
+        const out = {
             "settings": () => unloadSettingsNow()
-        })
+        };
+        for (const key of Object.keys(_warmPopouts)) {
+            const names = _warmPopouts[key];
+            out[key] = () => _unloadPopoutNow(names[0], names[1]);
+        }
+        return out;
+    }
 
     function setPosition(popout, x, y, width, section, screen) {
         if (popout && popout.setTriggerPosition && arguments.length >= 6) {

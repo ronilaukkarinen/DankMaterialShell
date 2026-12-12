@@ -85,7 +85,8 @@ Rectangle {
     property var cachedProcesses: []
 
     onFilteredProcessesChanged: {
-        if (!shouldUpdate) {
+        // A pause holds the order of rows already shown; an empty list has none to hold.
+        if (!shouldUpdate && cachedProcesses.length > 0) {
             refreshValues();
             return;
         }

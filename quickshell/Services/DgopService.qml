@@ -265,10 +265,9 @@ Singleton {
             diskReadRate = 0;
             diskWriteRate = 0;
         }
+        // The last list is kept so a reopened process view shows rows at once; the next sample replaces it.
         if (!hasModule("processes")) {
             procCursor = "";
-            allProcesses = [];
-            processes = [];
         } else if (!hasModule("process-gpu") || !hasModule("process-io") || !hasModule("process-net")) {
             const noGpu = !hasModule("process-gpu");
             const noIo = !hasModule("process-io");
