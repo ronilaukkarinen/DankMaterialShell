@@ -895,49 +895,8 @@ Singleton {
             diskMounts = data.diskmounts || [];
         }
 
-        if (hasModule("processes") && data.processes && Array.isArray(data.processes)) {
-            if (data.cursor) {
-                procCursor = data.cursor;
-            }
-
-            const newProcesses = [];
-            for (const proc of data.processes) {
-                newProcesses.push({
-                    "pid": proc.pid || 0,
-                    "ppid": proc.ppid || 0,
-                    "cpu": proc.cpu || 0,
-                    "memoryPercent": proc.memoryPercent || proc.pssPercent || 0,
-                    "memoryKB": proc.memoryKB || proc.pssKB || 0,
-                    "rssKB": proc.rssKB ?? null,
-                    "command": proc.command || "",
-                    "fullCommand": proc.fullCommand || "",
-                    "executablePath": proc.executablePath || "",
-                    "username": proc.username || "",
-                    "childCount": proc.childCount || 0,
-                    "pticks": proc.pticks || 0,
-                    "status": proc.status || "",
-                    "threads": proc.threads ?? null,
-                    "nice": proc.nice ?? null,
-                    "startTime": proc.startTime ?? null,
-                    "gpu": gpuPciIds.length > 0 ? (proc.gpu ?? null) : null,
-                    "gpuVideo": gpuPciIds.length > 0 ? (proc.gpuVideo ?? null) : null,
-                    "vramKB": gpuPciIds.length > 0 ? (proc.vramKB ?? null) : null,
-                    "gpuGttKB": gpuPciIds.length > 0 ? (proc.gpuGttKB ?? null) : null,
-                    "gpuUnmonitored": gpuPciIds.length > 0 ? (proc.gpuUnmonitored ?? false) : true,
-                    "diskRead": proc.diskRead ?? null,
-                    "diskWrite": proc.diskWrite ?? null,
-                    "connections": proc.connections ?? null,
-                    "localConnections": proc.localConnections ?? null,
-                    "remotes": proc.remotes ?? [],
-                    "netRx": proc.netRx ?? null,
-                    "netTx": proc.netTx ?? null,
-                    "netPartial": proc.netPartial ?? false,
-                    "displayName": (proc.command && proc.command.length > 15) ? proc.command.substring(0, 15) + "..." : (proc.command || "")
-                });
-            }
-            allProcesses = newProcesses;
-            applySorting();
-        }
+        if (hasModule("processes"))
+            parseProcesses(data);
 
         if (data.system?.boottime) {
             bootTime = data.system.boottime;
@@ -1019,6 +978,76 @@ Singleton {
         shortUptime = shortStr;
     }
 
+    function parseProcesses(data) {
+        if (!data.processes || !Array.isArray(data.processes))
+            return;
+        if (data.cursor) {
+            procCursor = data.cursor;
+        }
+
+        const newProcesses = [];
+        for (const proc of data.processes) {
+            newProcesses.push({
+                "pid": proc.pid || 0,
+                "ppid": proc.ppid || 0,
+                "cpu": proc.cpu || 0,
+                "memoryPercent": proc.memoryPercent || proc.pssPercent || 0,
+                "memoryKB": proc.memoryKB || proc.pssKB || 0,
+                "rssKB": proc.rssKB ?? null,
+                "command": proc.command || "",
+                "fullCommand": proc.fullCommand || "",
+                "executablePath": proc.executablePath || "",
+                "username": proc.username || "",
+                "childCount": proc.childCount || 0,
+                "pticks": proc.pticks || 0,
+                "status": proc.status || "",
+                "threads": proc.threads ?? null,
+                "nice": proc.nice ?? null,
+                "startTime": proc.startTime ?? null,
+                "gpu": gpuPciIds.length > 0 ? (proc.gpu ?? null) : null,
+                "gpuVideo": gpuPciIds.length > 0 ? (proc.gpuVideo ?? null) : null,
+                "vramKB": gpuPciIds.length > 0 ? (proc.vramKB ?? null) : null,
+                "gpuGttKB": gpuPciIds.length > 0 ? (proc.gpuGttKB ?? null) : null,
+                "gpuUnmonitored": gpuPciIds.length > 0 ? (proc.gpuUnmonitored ?? false) : true,
+                "diskRead": proc.diskRead ?? null,
+                "diskWrite": proc.diskWrite ?? null,
+                "connections": proc.connections ?? null,
+                "localConnections": proc.localConnections ?? null,
+                "remotes": proc.remotes ?? [],
+                "netRx": proc.netRx ?? null,
+                "netTx": proc.netTx ?? null,
+                "netPartial": proc.netPartial ?? false,
+                "displayName": (proc.command && proc.command.length > 15) ? proc.command.substring(0, 15) + "..." : (proc.command || "")
+            });
+        }
+        allProcesses = newProcesses;
+        applySorting();
+    }
+
+    // After a shell restart the process view has no list to open on; fetch one ahead of the click.
+    property bool _prefetching: false
+    property real _prefetchedAt: 0
+
+    function prefetchProcesses() {
+        if (!dgopAvailable || _prefetching || hasModule("processes") || Date.now() - _prefetchedAt < updateInterval)
+            return;
+        _prefetching = true;
+        _prefetchedAt = Date.now();
+        const sort = dgopSort();
+        const params = {
+            "modules": ["processes"],
+            "sort": sort || "cpu",
+            "limit": sort ? 100 : 0
+        };
+        if (procCursor)
+            params.procCursor = procCursor;
+        request("dgop.meta", params, response => {
+            _prefetching = false;
+            if (response.result && !hasModule("processes"))
+                parseProcesses(response.result);
+        });
+    }
+
     function setSortBy(newSortBy) {
         if (newSortBy !== currentSort)
             changeSort(newSortBy, false);
@@ -1077,6 +1106,7 @@ Singleton {
         if (_metaWanted)
             ensureMeta();
         initializeDiskMounts();
+        prefetchProcesses();
 
         if (!sessionGpuIdsSeeded && SessionData.enabledGpuPciIds && SessionData.enabledGpuPciIds.length > 0) {
             sessionGpuIdsSeeded = true;

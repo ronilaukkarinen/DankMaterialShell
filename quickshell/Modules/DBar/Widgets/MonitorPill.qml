@@ -115,6 +115,8 @@ BasePill {
         height: root.height + root.topMargin + root.bottomMargin
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton
+        hoverEnabled: true
+        onEntered: DgopService.prefetchProcesses()
         onPressed: mouse => {
             root.triggerRipple(this, mouse.x, mouse.y);
             DgopService.setSortBy(root.sortKey);
